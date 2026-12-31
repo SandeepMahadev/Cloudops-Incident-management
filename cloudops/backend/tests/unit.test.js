@@ -81,6 +81,21 @@ test("monitor recognizes successful, failed and rejected requests", async () => 
   assert.equal(rejected.status, "down");
   assert.equal(rejected.statusCode, null);
 });
+test("monitor treats redirects as unavailable without following them", async () => {
+  const result = await checkEndpoint(
+    { id: "redirect", name: "Redirecting API", url: "http://example.test" },
+    async (_url, options) => {
+      assert.equal(options.redirect, "manual");
+      return new Response(null, {
+        status: 302,
+        headers: { location: "https://other.example" },
+      });
+    },
+  );
+  assert.equal(result.status, "down");
+  assert.equal(result.statusCode, 302);
+  assert.equal(result.message, "HTTP 302");
+});
 const app = createApp(
   {
     jwtSecret: "test-secret-that-is-over-32-characters",

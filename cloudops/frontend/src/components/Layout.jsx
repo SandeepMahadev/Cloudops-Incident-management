@@ -35,7 +35,10 @@ export default function Layout() {
           onClick={() => setOpen(false)}
         />
       )}
-      <aside className={"sidebar " + (open ? "open" : "")}>
+      <aside
+        id="primary-navigation"
+        className={"sidebar " + (open ? "open" : "")}
+      >
         <div className="brand">
           <div className="logo">
             <Cloud size={25} />
@@ -82,6 +85,8 @@ export default function Layout() {
               className="icon-btn mobile-menu"
               onClick={() => setOpen(true)}
               aria-label="Open menu"
+              aria-controls="primary-navigation"
+              aria-expanded={open}
             >
               <Menu />
             </button>
