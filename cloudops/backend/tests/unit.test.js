@@ -108,14 +108,20 @@ test("unrecognized route and malformed JSON return JSON errors", async () => {
     .expect("Content-Type", /json/);
   assert.equal(malformed.body.message, "Invalid JSON body");
 });
-test("auth rejects non-object bodies and oversized JSON returns 413", async () => {
-  for (const body of ['"scalar"', "[]", "null"]) {
+test("JSON parser and auth reject non-object bodies; oversized JSON returns 413", async () => {
+  await request(app)
+    .post("/api/auth/login")
+    .set("Content-Type", "application/json")
+    .send([])
+    .expect(400)
+    .expect({ message: "Expected an object" });
+  for (const body of ['"scalar"', "null"]) {
     await request(app)
       .post("/api/auth/login")
       .set("Content-Type", "application/json")
       .send(body)
       .expect(400)
-      .expect({ message: "Expected an object" });
+      .expect({ message: "Invalid JSON body" });
   }
   await request(app)
     .post("/api/auth/login")
