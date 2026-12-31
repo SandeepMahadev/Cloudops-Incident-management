@@ -20,7 +20,12 @@ export function getConfig() {
     throw new Error("Invalid PORT");
   if (!Number.isFinite(interval) || interval < 15 || interval > 3600)
     throw new Error("MONITOR_INTERVAL_SECONDS must be 15–3600");
-  const monitors = JSON.parse(process.env.MONITORS_JSON || "[]");
+  let monitors;
+  try {
+    monitors = JSON.parse(process.env.MONITORS_JSON || "[]");
+  } catch {
+    throw new Error("MONITORS_JSON must be valid JSON");
+  }
   if (!Array.isArray(monitors) || monitors.length > 10)
     throw new Error("MONITORS_JSON must contain at most 10 endpoints");
   const seen = new Set();
@@ -31,10 +36,16 @@ export function getConfig() {
       typeof m.name !== "string" ||
       !m.name.trim() ||
       m.name.length > 100 ||
+      typeof m.url !== "string" ||
       seen.has(m.id)
     )
       throw new Error("Invalid or duplicate monitor id/name");
-    const url = new URL(m.url);
+    let url;
+    try {
+      url = new URL(m.url);
+    } catch {
+      throw new Error(`Monitor ${m.id} requires a valid URL`);
+    }
     if (
       !["http:", "https:"].includes(url.protocol) ||
       url.username ||

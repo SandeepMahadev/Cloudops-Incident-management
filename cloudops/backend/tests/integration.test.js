@@ -143,9 +143,19 @@ test(
       ).body;
       assert.equal(list.total, 1);
       await client
+        .get("/api/incidents?search=%20%20")
+        .set(h(dev))
+        .expect(400);
+      await client
+        .get("/api/incidents?page=1&page=2")
+        .set(h(dev))
+        .expect(400);
+      await client
         .get("/api/incidents?sort=constructor")
         .set(h(dev))
         .expect(400);
+      const detail = await client.get(path).set(h(dev)).expect(200);
+      assert.equal(detail.body.createdBy.name, "Developer");
       const stats = (await client.get("/api/dashboard").set(h(dev)).expect(200))
         .body;
       assert.equal(stats.total, 1);

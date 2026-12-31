@@ -100,10 +100,27 @@ test("unrecognized route and malformed JSON return JSON errors", async () => {
     .get("/api/missing")
     .expect(404)
     .expect("Content-Type", /json/);
-  await request(app)
+  const malformed = await request(app)
     .post("/api/auth/login")
     .set("Content-Type", "application/json")
     .send("{")
     .expect(400)
     .expect("Content-Type", /json/);
+  assert.equal(malformed.body.message, "Invalid JSON body");
+});
+test("auth rejects non-object bodies and oversized JSON returns 413", async () => {
+  for (const body of ['"scalar"', "[]", "null"]) {
+    await request(app)
+      .post("/api/auth/login")
+      .set("Content-Type", "application/json")
+      .send(body)
+      .expect(400)
+      .expect({ message: "Expected an object" });
+  }
+  await request(app)
+    .post("/api/auth/login")
+    .set("Content-Type", "application/json")
+    .send(JSON.stringify("x".repeat(110_000)))
+    .expect(413)
+    .expect({ message: "Request body too large" });
 });

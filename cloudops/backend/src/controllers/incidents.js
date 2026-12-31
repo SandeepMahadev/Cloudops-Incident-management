@@ -32,14 +32,20 @@ function filters(query) {
     status: statuses,
     category: categories,
   })) {
-    if (query[key]) {
-      if (!allowed.includes(query[key]))
+    if (key in query) {
+      if (typeof query[key] !== "string")
         throw new HttpError(400, `Invalid ${key} filter`);
-      filter[key] = query[key];
+      if (query[key] && !allowed.includes(query[key]))
+        throw new HttpError(400, `Invalid ${key} filter`);
+      if (query[key]) filter[key] = query[key];
     }
   }
-  if (query.search) {
-    if (typeof query.search !== "string" || query.search.length > 100)
+  if ("search" in query) {
+    if (
+      typeof query.search !== "string" ||
+      !query.search.trim() ||
+      query.search.length > 100
+    )
       throw new HttpError(400, "Invalid search");
     const re = new RegExp(literalRegex(query.search.trim()), "i");
     filter.$or = [{ title: re }, { description: re }];
@@ -47,8 +53,14 @@ function filters(query) {
   return filter;
 }
 function pagination(query) {
-  const page = Number(query.page || 1),
-    limit = Number(query.limit || 10);
+  const numericQuery = (key, fallback) => {
+    if (!(key in query)) return fallback;
+    if (typeof query[key] !== "string" || !/^\d+$/.test(query[key]))
+      throw new HttpError(400, "Invalid pagination");
+    return Number(query[key]);
+  };
+  const page = numericQuery("page", 1),
+    limit = numericQuery("limit", 10);
   if (
     !Number.isInteger(page) ||
     page < 1 ||
@@ -63,7 +75,7 @@ function pagination(query) {
     oldest: { createdAt: 1, _id: 1 },
     updated: { updatedAt: -1, _id: -1 },
   };
-  const key = query.sort || "newest";
+  const key = query.sort === undefined ? "newest" : query.sort;
   if (typeof key !== "string" || !Object.hasOwn(sorts, key))
     throw new HttpError(400, "Invalid sort");
   return { page, limit, sort: sorts[key] };
@@ -97,8 +109,13 @@ export async function list(req, res) {
   });
 }
 export async function detail(req, res) {
-  await findIncident(req.params.id);
-  res.json(await populate(Incident.findById(req.params.id)));
+  const doc = await findIncident(req.params.id);
+  res.json(
+    await doc.populate([
+      { path: "createdBy", select: "name email" },
+      { path: "assignee", select: "name email" },
+    ]),
+  );
 }
 export async function create(req, res) {
   const fields = validateIncident(req.body, true);

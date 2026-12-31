@@ -69,21 +69,35 @@ export function createApp(config, monitor) {
     }),
   );
   app.use((_req, _res, next) => next(new HttpError(404, "Route not found")));
-  app.use((err, _req, res, _next) => {
-    let status =
-      Number.isInteger(err.status) && err.status >= 400 && err.status < 600
-        ? err.status
-        : 500;
-    let message = status < 500 ? err.message : "Unexpected server error";
-    if (err.code === 11000) {
+  app.use((err, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    let status = 500;
+    let message = "Unexpected server error";
+    if (err instanceof HttpError) {
+      status = err.status;
+      message = err.message;
+    } else if (err.type === "entity.parse.failed") {
+      status = 400;
+      message = "Invalid JSON body";
+    } else if (err.type === "entity.too.large") {
+      status = 413;
+      message = "Request body too large";
+    } else if (
+      err.type === "encoding.unsupported" ||
+      err.type === "charset.unsupported"
+    ) {
+      status = 415;
+      message = "Unsupported request encoding";
+    } else if (err.code === 11000) {
       status = 409;
       message = "A record with this unique value already exists";
-    }
-    if (err.name === "ValidationError" || err.name === "CastError") {
+    } else if (
+      err.name === "ValidationError" ||
+      err.name === "CastError"
+    ) {
       status = 400;
       message = "Invalid data";
-    }
-    if (err.name === "VersionError") {
+    } else if (err.name === "VersionError") {
       status = 409;
       message = "Incident changed recently. Reload and try again.";
     }

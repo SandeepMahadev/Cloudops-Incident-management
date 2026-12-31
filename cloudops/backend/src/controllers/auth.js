@@ -10,6 +10,11 @@ export const publicUser = (user) => ({
   email: user.email,
   role: user.role,
 });
+function authBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new HttpError(400, "Expected an object");
+  return body;
+}
 const emailValue = (email) => {
   if (
     typeof email !== "string" ||
@@ -30,7 +35,7 @@ export function authController(secret) {
   }
   return {
     async register(req, res) {
-      const { name, email, password } = req.body || {};
+      const { name, email, password } = authBody(req.body);
       const validName = textField(name, "Name", 2, 80);
       const validEmail = emailValue(email);
       if (
@@ -51,7 +56,7 @@ export function authController(secret) {
       session(res, user, 201);
     },
     async login(req, res) {
-      const { email, password } = req.body || {};
+      const { email, password } = authBody(req.body);
       const validEmail = emailValue(email);
       if (typeof password !== "string" || Buffer.byteLength(password) > 72)
         throw new HttpError(400, "Invalid password");
